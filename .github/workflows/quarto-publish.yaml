@@ -38,11 +38,13 @@ jobs:
         id: set
         run: |
           set -euo pipefail
-          URL=https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/marine-atlas/versions.json
+          # the registry is read from the storage host (a Cloudflare Worker over R2;
+          # the AWS bucket it lived in is retired, 2026-12)
+          URL=https://storage.oceanmetrics.io/marine-atlas/versions.json
           curl -sf --max-time 60 "$URL" -o versions.json
-          # assert the PAYLOAD parses, never just curl's exit status: S3 answers a
-          # wrong-region request with a 301 whose body is 448 bytes of error XML,
-          # and `curl -sf` calls that success.
+          # assert the PAYLOAD parses, never just curl's exit status: a host can
+          # answer 200 or a redirect with an error body, and `curl -sf` calls
+          # that success.
           jq -e '.versions | length > 0' versions.json > /dev/null
           M=$(jq -c '[.versions[].ver]' versions.json)
           ACC='.versions | map(. + {access: (.access // (if .status == "prerelease" then "restricted" else "public" end))})'
@@ -183,7 +185,7 @@ jobs:
           # the SAME pointer the apps resolve, so docs and data cannot disagree
           # about which release is current.
           LATEST=$(curl -sf --max-time 60 \
-            https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/marine-atlas/latest.txt \
+            https://storage.oceanmetrics.io/marine-atlas/latest.txt \
             | tr -d '[:space:]')
           # payload check, not exit-status check (see the versions job)
           echo "$LATEST" | grep -Eq '^v[0-9]+[a-z]?$' \
